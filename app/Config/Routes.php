@@ -6,24 +6,14 @@ use CodeIgniter\Router\RouteCollection;
  * @var RouteCollection $routes
  */
 
-// Default route — show login page
+// Keep the root application focused on the MLM portal.
 $routes->get('website-api/(:num)/content', 'WebsiteApi::content/$1');
 $routes->get('website-pages/(:alphanum)', 'ManagedWebsites::feed/$1');
 $routes->get('website-media/(:segment)', 'ManagedWebsites::media/$1');
 $routes->get('verify-certificate/(:alphanum)', 'CompanyModules::verifyCertificate/$1');
 $routes->post('website-api/(:num)/enquiries', 'WebsiteApi::enquiry/$1');
 
-// Default route — show login page
-$routes->get('/', 'Auth::index');
-
-// Login form submission (POST)
-$routes->post('auth/login', 'Auth::login');
-
-$routes->get('marksheet', 'Marksheet::index');
-$routes->get('marksheet/form/(:any)', 'Marksheet::form/$1');
-$routes->get('marksheet/form', 'Marksheet::form');
-$routes->post('marksheet/save', 'Marksheet::save');
-$routes->get('marksheet/delete/(:any)', 'Marksheet::delete/$1');
+$routes->get('/', 'Mlm::index');
 
 $routes->group('mlm', static function (RouteCollection $routes): void {
     $routes->get('/', 'Mlm::index');
