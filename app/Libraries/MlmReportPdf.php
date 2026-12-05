@@ -2,6 +2,7 @@
 
 namespace App\Libraries;
 
+use App\Models\Mlm\MlmOperations;
 use DomainException;
 
 class MlmReportPdf

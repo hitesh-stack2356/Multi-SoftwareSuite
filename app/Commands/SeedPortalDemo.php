@@ -2,7 +2,7 @@
 
 namespace App\Commands;
 
-use App\Libraries\MlmOperations;
+use App\Models\Mlm\MlmOperations;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 
