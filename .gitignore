@@ -1,0 +1,18 @@
+# Local environment and credentials
+/.env
+/.env.*
+!/env
+
+# Keep the standalone marksheet project in its own repository
+/marksheet-project/
+
+# Runtime files and local data
+/writable/cache/*
+/writable/debugbar/*
+/writable/logs/*
+/writable/session/*
+/writable/uploads/*
+/writable/*.sqlite
+/vendor/
+/node_modules/
+*.log

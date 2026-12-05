@@ -1,0 +1,115 @@
+<?php
+$grants = $selected === null ? ($defaultAccess['modules'] ?? []) : json_decode($selected['demo_modules'], true);
+$formMode = $selected !== null || (string) service('request')->getGet('mode') === 'add';
+?>
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Demo access · Setup</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="<?= esc(base_url('public/assets/syndash/css2/app.css'), 'attr') ?>">
+    <?= view('mlm/styles') ?>
+</head>
+<body>
+<div class="wrapper syndash-workspace setup-screen">
+    <?= view('mlm/syndash_navigation', compact('account', 'company') + ['screen' => 'demo-access']) ?>
+    <div class="page-wrapper"><main class="page-content">
+        <?= view('mlm/module_tabs', compact('account') + ['screen' => 'demo-access', 'moduleLabel' => 'Setup']) ?>
+        <div class="page-heading"><div><h1>Demo access</h1><p class="muted">Manage demo logins and choose the modules, pages, and actions available to each login.</p></div>
+            <a class="btn btn-primary" href="<?= esc(site_url('mlm/access?mode=add'), 'attr') ?>">New demo login</a>
+        </div>
+        <?= view('mlm/notices') ?>
+        <?php if (! $formMode): ?>
+        <section class="card radius-15 demo-account-list">
+            <div class="card-header"><h2>Demo accounts</h2></div>
+            <div class="table-responsive"><table class="directory">
+                <thead><tr><th scope="col">Email</th><th scope="col">Visible modules</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+                <tbody>
+                <?php foreach ($accounts as $demo): ?>
+                    <tr><td><?= esc($demo['email']) ?></td><td><?= esc(implode(', ', json_decode($demo['demo_modules'], true))) ?></td>
+                        <td><?= $demo['disabled'] ? 'Revoked' : 'Active' ?></td>
+                        <td><a class="btn btn-sm btn-outline-primary" href="<?= esc(site_url('mlm/access?edit=' . (int) $demo['id']), 'attr') ?>">Manage access</a></td></tr>
+                <?php endforeach ?>
+                <?php if ($accounts === []): ?><tr><td colspan="4">No demo accounts yet.</td></tr><?php endif ?>
+                </tbody>
+            </table></div>
+        </section>
+        <?php else: ?>
+        <section class="card radius-15 p-4 demo-access-form" id="demo-form">
+            <div class="demo-form-heading">
+            <h2 class="mb-3"><?= $selected === null ? 'Create demo login' : 'Edit demo access' ?></h2>
+                <a class="btn btn-outline-secondary" href="<?= esc(site_url('mlm/access'), 'attr') ?>">Back to list</a>
+            </div>
+            <form method="post" action="<?= esc(site_url('mlm/access'), 'attr') ?>">
+                <?= csrf_field() ?>
+                <div class="record-fields">
+                    <?php if ($selected === null): ?>
+                        <label>Client email<input name="email" type="email" maxlength="190" required></label>
+                    <?php else: ?>
+                        <input type="hidden" name="id" value="<?= (int) $selected['id'] ?>">
+                        <label>Client email<input value="<?= esc($selected['email'], 'attr') ?>" readonly></label>
+                    <?php endif ?>
+                    <label><?= $selected === null ? 'Password' : 'New password (optional)' ?>
+                        <input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" <?= $selected === null ? 'required' : '' ?>>
+                        <small>Use at least 12 characters. Share it privately with the client.</small>
+                    </label>
+                </div>
+                <label>Demo role
+                    <select name="role_id">
+                        <option value="">Choose modules below</option>
+                        <?php foreach ($roles as $role): ?>
+                            <option value="<?= (int) $role['id'] ?>" data-modules="<?= esc(json_encode($role['module_list']), 'attr') ?>" data-permissions="<?= esc(json_encode($role['permission_map']), 'attr') ?>"><?= esc($role['name']) ?></option>
+                        <?php endforeach ?>
+                    </select>
+                    <small>Selecting a role fills in its permissions. You can adjust the tabs below for this login.</small>
+                </label>
+                <?= view('mlm/module_permission_tabs', [
+                    'modules' => $modules, 'modulePermissions' => $selectedPermissions,
+                    'enabledModules' => $grants, 'permissionTabId' => 'access-permissions',
+                ]) ?>
+                <button class="btn btn-primary" type="submit">Save access</button>
+            </form>
+            <?php if ($selected !== null): ?>
+                <form method="post" action="<?= esc(site_url('mlm/access'), 'attr') ?>" class="mt-3">
+                    <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $selected['id'] ?>">
+                    <button class="btn btn-outline-secondary" name="action" value="<?= $selected['disabled'] ? 'enable' : 'disable' ?>"><?= $selected['disabled'] ? 'Enable access' : 'Revoke access' ?></button>
+                </form>
+            <?php endif ?>
+        </section>
+        <?php endif ?>
+    </main></div>
+</div>
+<script>
+(() => {
+    const form = document.querySelector('#demo-form form');
+    if (!form) return;
+    const role = form.querySelector('[name="role_id"]');
+    const editor = form.querySelector('[data-module-permission-editor]');
+    const fill = (modules, permissions) => {
+        editor.querySelectorAll('[data-permission-module]').forEach(input => { input.checked = modules.includes(input.value); });
+        editor.querySelectorAll('[data-permission-action]').forEach(input => {
+            const {module, page, permissionAction} = input.dataset;
+            input.checked = !!permissions?.[module]?.[page]?.[permissionAction];
+        });
+    };
+    role.addEventListener('change', () => {
+        const option = role.selectedOptions[0];
+        if (!option.value) return;
+        try { fill(JSON.parse(option.dataset.modules || '[]'), JSON.parse(option.dataset.permissions || '{}')); }
+        catch (_) { return; }
+    });
+    editor.addEventListener('change', event => {
+        if (event.target.matches('[data-permission-module], [data-permission-action]')) role.value = '';
+    });
+})();
+</script>
+<style>
+    .demo-account-list { overflow:hidden; }
+    .demo-form-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:12px; }
+    .demo-form-heading h2 { margin:0 !important; }
+    .demo-access-form { padding:clamp(16px,2.2vw,28px) !important; }
+    @media(max-width:600px) { .demo-form-heading { align-items:flex-start; flex-direction:column; } }
+</style>
+</body>
+</html>
