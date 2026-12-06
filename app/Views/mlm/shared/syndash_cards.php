@@ -1,4 +1,4 @@
-<div class="row">
+<div class="row workspace-metrics">
     <?php $colors = ['bg-voilet', 'bg-primary-blue', 'bg-rose', 'bg-sunset']; ?>
     <?php foreach (array_keys($metrics) as $index => $name): ?>
         <div class="col-12 col-sm-6 col-xl">

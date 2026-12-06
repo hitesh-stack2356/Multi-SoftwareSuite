@@ -28,21 +28,13 @@ class Access extends Mlm
         $selectedPermissions = $selected === null ? ($defaultAccess['permissions'] ?? []) : $this->delegatedPermissions($selected);
 
         $roles = $this->normalizedRoles($this->roleTable($account)->orderBy('name')->get()->getResultArray());
-        return view('mlm/setup/access', compact('account', 'company', 'accounts', 'selected', 'modules', 'roles', 'selectedPermissions', 'defaultAccess'));
+        $roleTemplates = $this->roleTemplates($modules);
+        return view('mlm/setup/access', compact('account', 'company', 'accounts', 'selected', 'modules', 'roles', 'roleTemplates', 'selectedPermissions', 'defaultAccess'));
     }
 
     public function roles()
     {
-        $account = $this->admin();
-        if ($account === null) {
-            return $this->index();
-        }
-        $company = db_connect()->table('companies')->select('name, brand_name, brand_text_color, brand_marquee, brand_name_position, logo_type, company_default_permissions')
-            ->where('id', $account['company_id'])->get()->getRowArray();
-        $roles = $this->normalizedRoles($this->roleTable($account)->orderBy('name')->get()->getResultArray());
-        $modules = config('MlmModules')->demoNavigation();
-        $defaultAccess = json_decode($company['company_default_permissions'] ?? '{}', true) ?: [];
-        return view('mlm/setup/roles', compact('account', 'company', 'roles', 'modules', 'defaultAccess'));
+        return redirect()->to(site_url('mlm/access'))->withCookies();
     }
 
     public function saveCompanyDefaults()
@@ -62,9 +54,9 @@ class Access extends Mlm
         $saved = db_connect()->table('companies')->where('id', $account['company_id'])->update([
             'company_default_permissions' => json_encode(['modules' => $modules, 'permissions' => $permissions], JSON_THROW_ON_ERROR),
         ]);
-        $back = redirect()->to(site_url('mlm/roles'))->withCookies();
+        $back = redirect()->to(site_url('mlm/access'))->withCookies();
         return $saved
-            ? $back->with('mlm_success', 'Default access for new logins saved under Roles.')
+            ? $back->with('mlm_success', 'Default access for new logins saved under Demo access.')
             : $back->with('mlm_error', 'Default access could not be saved.');
     }
 
@@ -74,12 +66,18 @@ class Access extends Mlm
         if ($account === null) {
             return $this->index()->withCookies();
         }
-        $back = redirect()->to(site_url('mlm/roles'))->withCookies();
+        $back = redirect()->to(site_url('mlm/access?mode=add'))->withCookies();
         $name = $this->field('name');
         $modules = $this->selectedModules($this->request->getPost('modules'));
         $permissions = $this->postedPermissions($this->request->getPost('permissions'), $modules);
-        if ($name === '' || ! mb_check_encoding($name, 'UTF-8') || mb_strlen($name) > 80 || $modules === [] || ! $this->hasViewPermission($permissions, $modules)) {
-            return $back->with('mlm_error', 'Role name, module, and at least one page view permission are required.');
+        if ($name === '' || ! mb_check_encoding($name, 'UTF-8') || mb_strlen($name) > 80) {
+            return $back->with('mlm_error', 'Enter a role name up to 80 characters.');
+        }
+        if ($modules === []) {
+            return $back->with('mlm_error', 'Enable at least one module tab for this role.');
+        }
+        if (! $this->hasViewPermission($permissions, $modules)) {
+            return $back->with('mlm_error', 'Grant View access to at least one page before saving this role.');
         }
         $db = db_connect();
         $db->transStart();
@@ -126,7 +124,23 @@ class Access extends Mlm
         $selected = $this->selectedModules($this->request->getPost('modules'));
         $roleId = $this->field('role_id');
         $permissions = $this->postedPermissions($this->request->getPost('permissions'), $selected);
-        if ($roleId !== '') {
+        $newRoleName = '';
+        if ($roleId === '__new__') {
+            $newRoleName = $this->field('role_name');
+            if ($newRoleName === '' || ! mb_check_encoding($newRoleName, 'UTF-8') || mb_strlen($newRoleName) > 80) {
+                return $back->with('mlm_error', 'Enter a company role name up to 80 characters.');
+            }
+        } elseif (str_starts_with($roleId, 'template:')) {
+            $templateName = substr($roleId, strlen('template:'));
+            $templates = $this->roleTemplates(config('MlmModules')->demoNavigation());
+            if (! isset($templates[$templateName])) {
+                return $back->with('mlm_error', 'Choose a valid ERP role preset.');
+            }
+            if ($selected === [] && ! is_array($this->request->getPost('permissions'))) {
+                $selected = $templates[$templateName]['modules'];
+                $permissions = $templates[$templateName]['permissions'];
+            }
+        } elseif ($roleId !== '') {
             $role = ctype_digit($roleId) ? $this->roleTable($account)->where('id', $roleId)->get()->getRowArray() : null;
             if ($role === null) {
                 return $back->with('mlm_error', 'Choose a role from your company.');
@@ -141,8 +155,8 @@ class Access extends Mlm
             return $back->with('mlm_error', 'Select a module and at least one page to show.');
         }
         $password = $this->field('password', false);
-        if (($existing === null || $password !== '') && ! $this->validPassword($password)) {
-            return $back->with('mlm_error', 'Choose a password of at least 12 characters and at most 72 bytes.');
+        if (($existing === null || $password !== '') && ! $this->validDemoPassword($password)) {
+            return $back->with('mlm_error', 'Enter a password between 1 and 72 bytes.');
         }
         $changes = [
             'demo_modules' => json_encode($selected, JSON_THROW_ON_ERROR),
@@ -151,19 +165,37 @@ class Access extends Mlm
         if ($password !== '') {
             $changes['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
         }
-        if ($existing !== null) {
-            $saved = $accounts->where('id', $id)->update($changes);
-        } else {
+        $email = '';
+        if ($existing === null) {
             $email = strtolower($this->field('email'));
             $allAccounts = db_connect()->table('portal_accounts');
             if (strlen($email) > 190 || ! filter_var($email, FILTER_VALIDATE_EMAIL)
                 || $allAccounts->where('email', $email)->countAllResults() > 0) {
                 return $back->with('mlm_error', 'Use a valid email that has no portal account.');
             }
-            $saved = $allAccounts->insert($changes + ['company_id' => $account['company_id'], 'email' => $email]);
         }
+        $db = db_connect();
+        $db->transBegin();
+        if ($newRoleName !== '') {
+            if ($this->roleTable($account)->where('name', $newRoleName)->countAllResults() > 0) {
+                $db->transRollback();
+                return $back->with('mlm_error', 'A company role with that name already exists. Choose it from the role dropdown or use another name.');
+            }
+            $db->table('portal_demo_roles')->insert([
+                'company_id' => $account['company_id'], 'name' => $newRoleName,
+                'modules' => json_encode($selected, JSON_THROW_ON_ERROR),
+                'permissions' => json_encode($permissions, JSON_THROW_ON_ERROR),
+            ]);
+        }
+        if ($existing !== null) {
+            $accounts->where('id', $id)->update($changes);
+        } else {
+            $db->table('portal_accounts')->insert($changes + ['company_id' => $account['company_id'], 'email' => $email]);
+        }
+        $saved = $db->transStatus();
+        $saved = $db->transComplete() && $saved;
         return $saved
-            ? redirect()->to($path)->withCookies()->with('mlm_success', 'Demo access saved.')
+            ? redirect()->to($path)->withCookies()->with('mlm_success', $newRoleName === '' ? 'Demo access saved.' : 'Demo access and company role saved together.')
             : $back->with('mlm_error', 'The demo account could not be saved.');
     }
 
@@ -180,12 +212,7 @@ class Access extends Mlm
         if ($navigation === []) {
             throw PageNotFoundException::forPageNotFound();
         }
-        // Hinglish: sirf ek module mila ho to login ke baad uska pehla assigned page khol do.
-        if ($module === null && count($navigation) === 1) {
-            $onlyModule = array_key_first($navigation);
-            $firstPage = (string) array_key_first($navigation[$onlyModule]);
-            return redirect()->to(site_url('mlm/demo/' . rawurlencode($onlyModule) . '/' . rawurlencode($firstPage)))->withCookies();
-        }
+        // Assigned logins always land on Home; it only lists modules granted to that login.
         if ($module !== null && ! isset($navigation[$module])) {
             throw PageNotFoundException::forPageNotFound();
         }
@@ -309,6 +336,67 @@ class Access extends Mlm
         }
         unset($role);
         return $roles;
+    }
+
+    private function roleTemplates(array $navigation): array
+    {
+        $pageSets = [
+            'Accountant' => [
+                'LMS' => ['fee-collection', 'receipts', 'fee-calendar', 'student-courses'],
+                'Inventory' => ['stock', 'inventory-log', 'challans'],
+            ],
+            'Marketer' => [
+                'CRM' => ['crm-dashboard', 'crm', 'lead-status'],
+                'Website' => ['featured-courses', 'banners', 'page-categories', 'metadata'],
+                'ECom' => ['products', 'product-categories', 'product-features'],
+            ],
+            'Counselor' => [
+                'CRM' => ['crm-dashboard', 'crm', 'lead-status'],
+                'LMS' => ['students', 'student-courses', 'courses', 'fee-calendar'],
+            ],
+            'Manager' => array_fill_keys(array_keys($navigation), ['*']),
+            'Teacher' => [
+                'School' => ['attendance', 'timetable', 'exams', 'games', 'school-students', 'school-classes', 'school-sections'],
+                'LMS' => ['courses', 'course-content', 'subjects', 'topics', 'students', 'student-courses'],
+            ],
+            'Trainer' => [
+                'LMS' => ['courses', 'course-content', 'subjects', 'topics', 'students', 'student-courses', 'certificates'],
+            ],
+            'Developer' => [
+                'Website' => ['*'],
+                'ECom' => ['product-categories', 'product-features', 'product-options', 'products'],
+            ],
+        ];
+        $templates = [];
+        foreach ($pageSets as $name => $modulePages) {
+            $modules = [];
+            $permissions = [];
+            foreach ($modulePages as $moduleName => $allowedPages) {
+                if (! isset($navigation[$moduleName])) {
+                    continue;
+                }
+                $modules[] = $moduleName;
+                foreach ($navigation[$moduleName] as $page => $_definition) {
+                    if ($page !== 'dashboard' && $allowedPages !== ['*'] && ! in_array($page, $allowedPages, true)) {
+                        continue;
+                    }
+                    $permissions[$moduleName][$page] = [
+                        'view' => true,
+                        'add' => in_array($name, ['Accountant', 'Marketer', 'Counselor', 'Manager', 'Teacher', 'Trainer', 'Developer'], true) && $page !== 'dashboard',
+                        'edit' => in_array($name, ['Accountant', 'Manager', 'Teacher', 'Trainer', 'Developer'], true) && $page !== 'dashboard',
+                        'delete' => false,
+                    ];
+                }
+            }
+            $templates[$name] = ['modules' => $modules, 'permissions' => $permissions];
+        }
+        return $templates;
+    }
+
+    private function validDemoPassword(string $password): bool
+    {
+        return mb_check_encoding($password, 'UTF-8') && strlen($password) >= 1
+            && strlen($password) <= 72 && ! str_contains($password, "\0");
     }
 
     private function admin(): ?array

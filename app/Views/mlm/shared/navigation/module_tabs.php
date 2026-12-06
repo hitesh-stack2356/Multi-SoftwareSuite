@@ -22,11 +22,11 @@
             }
         }
         $tabs = [];
+        $tabs['Home'] = 'mlm/demo';
         foreach ($navigation as $name => $pages) {
             $first = $name === 'Website' && isset($pages['websites']) ? 'websites' : (string) array_key_first($pages);
             $tabs[$name] = 'mlm/demo/' . rawurlencode($name) . '/' . rawurlencode($first);
         }
-        $tabs['Guide'] = 'mlm/guide';
     } else {
         $tabs = ['Home' => 'mlm/home'];
         foreach ($navigation as $name => $pages) {

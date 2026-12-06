@@ -134,9 +134,6 @@ if (is_array($liveRecords)) {
         .demo-legend-swatch { width:10px; height:10px; flex:none; border-radius:50%; background:var(--chart-color); }
         .demo-assigned-workspace .top-header { position:fixed; top:0; left:0; right:0; z-index:15; }
         .demo-assigned-workspace .top-header .sidebar-header { flex:0 0 295px; }
-        .demo-assigned-workspace .nav-container { display:none!important; visibility:hidden!important; }
-        .demo-assigned-workspace .mobile-topbar-header { display:none!important; }
-        .demo-assigned-workspace .toggle-btn { display:none!important; }
         .demo-assigned-workspace .page-wrapper,
         .demo-assigned-workspace:has(.syndash-modules) .page-wrapper { margin:70px 0 0!important; padding:0; }
         .demo-assigned-workspace .page-content { width:100%; max-width:none; margin-inline:0; padding:0 32px 28px; font-family:inherit; }
@@ -153,6 +150,11 @@ if (is_array($liveRecords)) {
             .demo-panel { width:100%; }
             .demo-analytics { grid-template-columns:1fr; }
         }
+        @container workspace (max-width:640px) {
+            .demo-assigned-workspace .page-wrapper,
+            .demo-assigned-workspace:has(.syndash-modules) .page-wrapper { margin:82px 0 0!important; }
+            .demo-assigned-workspace .workspace-tab-bar { margin-inline:-12px; padding-inline:12px; }
+        }
     </style>
 </head>
 <body>
@@ -161,10 +163,10 @@ if (is_array($liveRecords)) {
     <div class="page-wrapper"><main class="page-content">
     <div class="workspace-tab-bar">
     <nav aria-label="Assigned module tabs" class="syndash-modules nav nav-tabs animated-tab-nav">
+        <a class="nav-link<?= $module === null ? ' active' : '' ?>" <?= $module === null ? 'aria-current="page"' : '' ?> style="--tab-color:#603ab2" href="<?= esc(site_url('mlm/demo'), 'attr') ?>"><?= view('mlm/shared/icons/workspace_icon', ['iconName' => 'Home']) ?><span>Home</span></a>
         <?php foreach ($navigation as $name => $pages): $firstPage = (string) array_key_first($pages); ?>
             <a class="nav-link<?= $module === $name ? ' active' : '' ?>" <?= $module === $name ? 'aria-current="page"' : '' ?> style="--tab-color:<?= $colors[$name] ?>" href="<?= esc(site_url('mlm/demo/' . rawurlencode($name) . '/' . rawurlencode($firstPage)), 'attr') ?>"><?= view('mlm/shared/icons/workspace_icon', ['iconName' => $name]) ?><span><?= esc($name) ?></span></a>
         <?php endforeach ?>
-        <a class="nav-link" style="--tab-color:#265782" href="<?= esc(site_url('mlm/guide'), 'attr') ?>"><?= view('mlm/shared/icons/workspace_icon', ['iconName' => 'Guide']) ?><span>Guide</span></a>
     </nav>
     <?php if ($module !== null): ?>
         <nav aria-label="<?= esc($module, 'attr') ?> pages" class="module-shortcuts animated-tab-nav" style="--module-color:<?= $accent ?>">
@@ -185,14 +187,27 @@ if (is_array($liveRecords)) {
         })();
     </script>
     <div class="demo-content">
-        <section class="card radius-15 demo-hero"><h1><?= esc($title) ?></h1></section>
         <?php if ($module === null): ?>
-            <div class="module-tiles">
-                <?php foreach (array_keys($navigation) as $name): ?>
-                    <a class="module-tile bg-white" style="--module-color:<?= $colors[$name] ?>" href="<?= $link($name) ?>"><?= esc($name) ?> dashboard</a>
+            <div class="home-directory">
+                <?php foreach ($navigation as $name => $pages): $firstPage = (string) array_key_first($pages); ?>
+                    <section class="home-module" data-module="<?= esc($name, 'attr') ?>" style="--module-color:<?= $colors[$name] ?>">
+                        <div class="home-module-header">
+                            <h2><?= view('mlm/shared/icons/workspace_icon', ['iconName' => $name]) ?><?= esc($name) ?></h2>
+                            <a href="<?= $link($name, $firstPage) ?>" aria-label="<?= esc('Open ' . $name . ' dashboard', 'attr') ?>">Open dashboard <span aria-hidden="true">↗</span></a>
+                        </div>
+                        <div class="module-tiles home-module-tiles">
+                            <?php foreach ($pages as $key => [$label]): $isModuleDashboard = in_array($key, ['dashboard', 'overview', 'crm-dashboard'], true); ?>
+                                <a class="module-tile<?= $isModuleDashboard ? ' module-tile-dashboard' : '' ?>" href="<?= $link($name, $key) ?>">
+                                    <span class="home-tile-icon"><?= view('mlm/shared/icons/workspace_icon', ['iconName' => $key]) ?></span>
+                                    <?= esc($label === 'Dashboard' ? $name . ' dashboard' : $label) ?>
+                                </a>
+                            <?php endforeach ?>
+                        </div>
+                    </section>
                 <?php endforeach ?>
             </div>
         <?php else: ?>
+            <section class="card radius-15 demo-hero"><h1><?= esc($title) ?></h1></section>
             <?php if ($isDashboard): ?>
                 <?= view('mlm/shared/syndash_cards', ['metrics' => $dashboardMetrics]) ?>
                 <section class="demo-analytics" aria-label="Dashboard charts">

@@ -4,12 +4,22 @@ $enabledModules = $enabledModules ?? [];
 $permissionActions = ['view' => 'View', 'add' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete'];
 $permissionTabId = $permissionTabId ?? 'module-permissions';
 $compactPermissionText = $compactPermissionText ?? false;
+$moduleSelectDropdown = $moduleSelectDropdown ?? false;
 $permissionColors = config('MlmModules')->colors();
 ?>
 <section class="module-permission-editor" data-module-permission-editor="<?= esc($permissionTabId, 'attr') ?>">
     <div class="permission-heading">
-        <div><h3>Module tabs &amp; button access</h3><?php if (! $compactPermissionText): ?><p>Select a module, then choose the pages and buttons this login can use.</p><?php endif ?></div>
+        <div><h3>Module and page access</h3><?php if (! $compactPermissionText): ?><p>Select a module, then choose the pages and buttons this login can use.</p><?php endif ?></div>
     </div>
+    <?php if ($moduleSelectDropdown): ?>
+    <label class="permission-module-select-label">Choose module to configure
+        <select data-permission-module-select aria-label="Choose module to configure">
+            <?php foreach ($modules as $moduleName => $_pages): $slug = strtolower((string) preg_replace('/[^a-z0-9]+/i', '-', $moduleName)); ?>
+                <option value="<?= esc($slug, 'attr') ?>"<?= array_key_first($modules) === $moduleName ? ' selected' : '' ?>><?= esc($moduleName) ?></option>
+            <?php endforeach ?>
+        </select>
+    </label>
+    <?php else: ?>
     <nav class="nav nav-tabs mb-3" role="tablist" aria-label="Choose module permissions">
         <?php foreach ($modules as $moduleName => $_pages): $slug = strtolower((string) preg_replace('/[^a-z0-9]+/i', '-', $moduleName)); ?>
             <button type="button" class="nav-link<?= array_key_first($modules) === $moduleName ? ' active' : '' ?>" role="tab"
@@ -19,6 +29,7 @@ $permissionColors = config('MlmModules')->colors();
             </button>
         <?php endforeach ?>
     </nav>
+    <?php endif ?>
     <?php foreach ($modules as $moduleName => $pages): $slug = strtolower((string) preg_replace('/[^a-z0-9]+/i', '-', $moduleName)); ?>
         <div class="permission-module-panel<?= array_key_first($modules) === $moduleName ? ' active' : '' ?>" role="tabpanel" data-permission-panel="<?= esc($slug, 'attr') ?>" <?= array_key_first($modules) === $moduleName ? '' : 'hidden' ?>>
             <label class="permission-module-toggle">
@@ -65,6 +76,8 @@ $permissionColors = config('MlmModules')->colors();
     .module-permission-editor .nav-tabs { gap:6px; overflow-x:auto; flex-wrap:nowrap; padding:7px; border:1px solid #dce3ef; border-radius:12px; background:#fbfaff; }
     .module-permission-editor .nav-tabs .nav-link { display:inline-flex; align-items:center; gap:8px; flex:none; white-space:nowrap; color:var(--tab-color,#6335a1); border:1px solid transparent; border-radius:9px; font-weight:650; }
     .module-permission-editor .nav-tabs .nav-link.active { color:#fff; background:var(--tab-color,#6335a1); border-color:var(--tab-color,#6335a1); }
+    .permission-module-select-label { display:grid; gap:6px; margin:0 0 14px; color:#344054; font-weight:650; }
+    .permission-module-select-label select { width:100%; min-height:44px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:9px; background:#fff; color:#172638; }
     .permission-module-panel { padding:16px; border:1px solid #e5e0ef; border-radius:12px; background:#fff; }
     .permission-module-toggle { display:flex; align-items:center; gap:12px; width:100%; padding:13px 15px; margin:0 0 18px; border:1px solid #ded5ee; border-radius:11px; background:#f9f6ff; }
     .permission-module-toggle input, .permission-check input { flex:none; accent-color:#6335b4; }
@@ -95,18 +108,22 @@ $permissionColors = config('MlmModules')->colors();
 (() => {
     const root = document.querySelector('[data-module-permission-editor="<?= esc($permissionTabId, 'attr') ?>"]');
     if (!root) return;
-    root.querySelectorAll('[data-permission-tab]').forEach(tab => tab.addEventListener('click', () => {
+    const showPanel = slug => {
         root.querySelectorAll('[data-permission-tab]').forEach(item => {
-            const selected = item === tab;
+            const selected = item.dataset.permissionTab === slug;
             item.classList.toggle('active', selected);
             item.setAttribute('aria-selected', selected ? 'true' : 'false');
         });
         root.querySelectorAll('[data-permission-panel]').forEach(panel => {
-            const selected = panel.dataset.permissionPanel === tab.dataset.permissionTab;
+            const selected = panel.dataset.permissionPanel === slug;
             panel.classList.toggle('active', selected);
             panel.hidden = !selected;
         });
+    };
+    root.querySelectorAll('[data-permission-tab]').forEach(tab => tab.addEventListener('click', () => {
+        showPanel(tab.dataset.permissionTab);
     }));
+    root.querySelector('[data-permission-module-select]')?.addEventListener('change', event => showPanel(event.target.value));
     root.querySelectorAll('.permission-page-card').forEach(card => card.addEventListener('toggle', () => {
         if (!card.open) return;
         const panel = card.closest('[data-permission-panel]');

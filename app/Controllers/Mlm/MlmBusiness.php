@@ -191,8 +191,9 @@ class MlmBusiness extends Mlm
 
     public function logo()
     {
-        $account = $this->businessAccount();
-        if ($account === null) {
+        // Assigned logins need the same company logo as the regular workspace header.
+        $account = $this->account(true);
+        if ($account === null || $account['company_id'] === null) {
             return $this->index();
         }
         $logo = db_connect()->table('companies')->select('logo, logo_type')

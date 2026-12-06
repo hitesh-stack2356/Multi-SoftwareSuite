@@ -196,7 +196,6 @@ class MlmModules extends BaseConfig
         $modules['Website']['websites'] = ['Connected sites & pages', 'mlm/websites'];
         $modules['ECom']['orders'] = ['Orders', 'mlm/business/orders'];
         $modules['Setup']['company'] = ['My Company', 'mlm/setup/company'];
-        $modules['Setup']['roles'] = ['Roles', 'mlm/roles'];
         $modules['Setup']['users'] = ['Member logins', 'mlm/setup/member-logins'];
         $modules['Setup']['demo-access'] = ['Demo access', 'mlm/access'];
         $modules['Setup']['status-settings'] = ['Status settings', 'mlm/status-settings'];
@@ -221,7 +220,10 @@ class MlmModules extends BaseConfig
     {
         $navigation = $this->navigation();
         unset($navigation['Setup'], $navigation['API']);
-        $navigation['School'] = array_intersect_key($navigation['School'], array_flip(['bus-routes', 'transport-assignments']));
+        $navigation['School'] = array_intersect_key($navigation['School'], array_flip([
+            'attendance', 'timetable', 'exams', 'games', 'school-students', 'school-classes', 'school-sections',
+            'bus-routes', 'transport-assignments',
+        ]));
         unset($navigation['Master']['client-radar']);
         unset($navigation['Website']['websites']);
         // Hinglish: Website access demo login mein bhi connected-site editor tak jayega.

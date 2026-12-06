@@ -21,6 +21,18 @@ $formMode = $selected !== null || (string) service('request')->getGet('mode') ==
         </div>
         <?= view('mlm/shared/notices') ?>
         <?php if (! $formMode): ?>
+        <section class="card radius-15 company-roles-list">
+            <div class="card-header"><h2>Company roles</h2><span>Choose one while creating a demo login, or use an ERP preset.</span></div>
+            <div class="table-responsive"><table class="directory">
+                <thead><tr><th scope="col">Role</th><th scope="col">Modules</th><th scope="col">Pages with access</th></tr></thead>
+                <tbody>
+                <?php foreach ($roles as $role): $pageCount = 0; foreach ($role['permission_map'] as $pages) { foreach ($pages as $rule) { if (! empty($rule['view'])) $pageCount++; } } ?>
+                    <tr><td><?= esc($role['name']) ?></td><td><?= esc(implode(', ', $role['module_list'])) ?></td><td><?= $pageCount ?></td></tr>
+                <?php endforeach ?>
+                <?php if ($roles === []): ?><tr><td colspan="3">No custom company roles yet. ERP presets are available in the login form.</td></tr><?php endif ?>
+                </tbody>
+            </table></div>
+        </section>
         <section class="card radius-15 demo-account-list">
             <div class="card-header"><h2>Demo accounts</h2></div>
             <div class="table-responsive"><table class="directory">
@@ -51,22 +63,33 @@ $formMode = $selected !== null || (string) service('request')->getGet('mode') ==
                         <label>Client email<input value="<?= esc($selected['email'], 'attr') ?>" readonly></label>
                     <?php endif ?>
                     <label><?= $selected === null ? 'Password' : 'New password (optional)' ?>
-                        <input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" <?= $selected === null ? 'required' : '' ?>>
-                        <small>Use at least 12 characters. Share it privately with the client.</small>
+                        <input name="password" type="password" maxlength="72" autocomplete="new-password" <?= $selected === null ? 'required' : '' ?>>
+                        <small>Any non-empty password up to 72 bytes. Share it privately with the client.</small>
                     </label>
                 </div>
-                <label>Demo role
+                <label>Role / access preset
                     <select name="role_id">
-                        <option value="">Choose modules below</option>
-                        <?php foreach ($roles as $role): ?>
-                            <option value="<?= (int) $role['id'] ?>" data-modules="<?= esc(json_encode($role['module_list']), 'attr') ?>" data-permissions="<?= esc(json_encode($role['permission_map']), 'attr') ?>"><?= esc($role['name']) ?></option>
+                        <option value="">Custom access (choose modules below)</option>
+                        <optgroup label="ERP role presets">
+                        <?php foreach ($roleTemplates as $templateName => $template): ?>
+                            <option value="template:<?= esc($templateName, 'attr') ?>" data-modules="<?= esc(json_encode($template['modules']), 'attr') ?>" data-permissions="<?= esc(json_encode($template['permissions']), 'attr') ?>"><?= esc($templateName) ?> · <?= esc(implode(', ', $template['modules'])) ?></option>
                         <?php endforeach ?>
+                        </optgroup>
+                        <?php if ($roles !== []): ?><optgroup label="Saved company roles"><?php endif ?>
+                        <?php foreach ($roles as $role): ?>
+                            <option value="<?= (int) $role['id'] ?>" data-modules="<?= esc(json_encode($role['module_list']), 'attr') ?>" data-permissions="<?= esc(json_encode($role['permission_map']), 'attr') ?>"><?= esc($role['name']) ?> · <?= esc(implode(', ', $role['module_list'])) ?></option>
+                        <?php endforeach ?>
+                        <?php if ($roles !== []): ?></optgroup><?php endif ?>
+                        <option value="__new__">＋ Create a new company role with this login</option>
                     </select>
-                    <small>Selecting a role fills in its permissions. You can adjust the tabs below for this login.</small>
+                    <small>Pick a preset or company role to load its access. New company roles are shared with this company’s future logins.</small>
+                </label>
+                <label class="new-role-name" hidden>New company role name
+                    <input type="text" name="role_name" maxlength="80" placeholder="e.g. Branch manager">
                 </label>
                 <?= view('mlm/shared/navigation/module_permission_tabs', [
                     'modules' => $modules, 'modulePermissions' => $selectedPermissions,
-                    'enabledModules' => $grants, 'permissionTabId' => 'access-permissions',
+                    'enabledModules' => $grants, 'permissionTabId' => 'access-permissions', 'moduleSelectDropdown' => true,
                 ]) ?>
                 <button class="btn btn-primary" type="submit">Save access</button>
             </form>
@@ -85,6 +108,8 @@ $formMode = $selected !== null || (string) service('request')->getGet('mode') ==
     const form = document.querySelector('#demo-form form');
     if (!form) return;
     const role = form.querySelector('[name="role_id"]');
+    const roleName = form.querySelector('.new-role-name');
+    const roleNameInput = roleName.querySelector('[name="role_name"]');
     const editor = form.querySelector('[data-module-permission-editor]');
     const fill = (modules, permissions) => {
         editor.querySelectorAll('[data-permission-module]').forEach(input => { input.checked = modules.includes(input.value); });
@@ -92,20 +117,38 @@ $formMode = $selected !== null || (string) service('request')->getGet('mode') ==
             const {module, page, permissionAction} = input.dataset;
             input.checked = !!permissions?.[module]?.[page]?.[permissionAction];
         });
+        const moduleSelect = editor.querySelector('[data-permission-module-select]');
+        const firstEnabled = editor.querySelector('[data-permission-module]:checked');
+        if (moduleSelect && firstEnabled) {
+            moduleSelect.value = firstEnabled.value.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+            moduleSelect.dispatchEvent(new Event('change'));
+        }
     };
     role.addEventListener('change', () => {
         const option = role.selectedOptions[0];
+        roleName.hidden = option.value !== '__new__';
+        roleNameInput.required = option.value === '__new__';
         if (!option.value) return;
+        if (option.value === '__new__') return;
         try { fill(JSON.parse(option.dataset.modules || '[]'), JSON.parse(option.dataset.permissions || '{}')); }
         catch (_) { return; }
     });
     editor.addEventListener('change', event => {
-        if (event.target.matches('[data-permission-module], [data-permission-action]')) role.value = '';
+        if (event.target.matches('[data-permission-module], [data-permission-action]') && role.value !== '__new__') {
+            role.value = '';
+            roleName.hidden = true;
+            roleNameInput.required = false;
+        }
     });
 })();
 </script>
 <style>
     .demo-account-list { overflow:hidden; }
+    .company-roles-list { overflow:hidden; margin-bottom:18px; }
+    .company-roles-list .card-header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .company-roles-list .card-header h2 { margin:0; font-size:1.05rem; }
+    .company-roles-list .card-header span { color:#62718a; font-size:.9rem; }
+    .new-role-name { margin-top:12px; }
     .demo-form-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:12px; }
     .demo-form-heading h2 { margin:0 !important; }
     .demo-access-form { padding:clamp(16px,2.2vw,28px) !important; }

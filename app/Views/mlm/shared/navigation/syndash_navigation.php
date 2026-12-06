@@ -29,9 +29,7 @@ if ($isAssignedLogin) {
             if ($assignedNavigation[$moduleName] === []) unset($assignedNavigation[$moduleName]);
         }
     }
-    $home = count($assignedNavigation) === 1
-        ? 'mlm/demo/' . rawurlencode((string) array_key_first($assignedNavigation)) . '/' . rawurlencode((string) array_key_first(reset($assignedNavigation)))
-        : 'mlm/demo';
+    $home = 'mlm/demo';
     $groups = [];
     foreach ($assignedNavigation as $moduleName => $pages) {
         $items = [];
@@ -95,7 +93,6 @@ $icons = ['⌂', '◎', '♙', '▤', '₹', '⚙'];
                     <div class="company-marquee-viewport">
                         <div class="company-marquee-track">
                             <span><?= esc($marqueeText) ?></span>
-                            <span aria-hidden="true"><?= esc($marqueeText) ?></span>
                         </div>
                     </div>
                 </div>

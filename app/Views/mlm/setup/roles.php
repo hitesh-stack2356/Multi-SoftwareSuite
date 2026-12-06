@@ -51,12 +51,13 @@
             <summary class="role-form-summary"><h2>Add role</h2><span class="muted">Open form</span></summary>
             <form method="post" action="<?= esc(site_url('mlm/roles'), 'attr') ?>">
                 <?= csrf_field() ?>
-                <label>Role name<input name="name" maxlength="80" placeholder="Example: CRM Demo" required></label>
+                <label>Role name<input name="name" maxlength="80" value="<?= esc(old('name', '', false), 'attr') ?>" placeholder="Example: CRM Demo" required></label>
                 <?= view('mlm/shared/navigation/module_permission_tabs', [
                     'modules' => $modules, 'modulePermissions' => [], 'enabledModules' => [],
                     'permissionTabId' => 'role-permissions',
                     'compactPermissionText' => true,
                 ]) ?>
+                <p class="muted role-save-hint">To save a role, enable each module you want, grant View on at least one page, and optionally select Add, Edit, or Delete. These module tabs only organize the permission choices. After saving, choose the role in Setup → Demo Access.</p>
                 <button class="btn btn-primary">Save role</button>
                 <a class="btn btn-outline-secondary" href="<?= esc(site_url('mlm/access'), 'attr') ?>">Open demo access</a>
             </form>
@@ -69,6 +70,7 @@
     .demo-roles-page .role-form-summary h2 { margin:0; font-size:1.1rem; font-weight:500; }
     .demo-roles-page #role-form[open] .role-form-summary { margin-bottom:16px; }
     .demo-roles-page .permission-page-hint { display:none; }
+    .demo-roles-page .role-save-hint { max-width:900px; margin:-8px 0 14px; }
 </style>
 </body>
 </html>

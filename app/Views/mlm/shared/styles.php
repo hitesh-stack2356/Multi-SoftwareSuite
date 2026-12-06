@@ -91,9 +91,10 @@
     .right-topbar > .company-header-name { margin-inline-end:10px; }
     .company-marquee-header { min-width:0; display:flex; align-items:center; gap:4px; white-space:nowrap; }
     .company-marquee-viewport { flex:1; min-width:0; overflow:hidden; container-type:inline-size; }
-    .company-marquee-track { display:flex; width:max-content; animation:company-marquee-scroll 10s linear infinite; }
-    .company-marquee-track span { flex:0 0 auto; min-width:100cqw; box-sizing:border-box; padding-inline:16px; font-size:1rem; font-weight:500; text-align:center; }
-    @keyframes company-marquee-scroll { from { transform:translateX(0); } to { transform:translateX(-50%); } }
+    .company-marquee-track { display:block; width:max-content; animation:company-marquee-scroll 24s linear infinite; }
+    .company-marquee-track span { display:block; width:max-content; min-width:0; padding:0; font-size:1rem; font-weight:500; white-space:nowrap; }
+    @keyframes company-marquee-scroll { from { transform:translateX(100cqw); } to { transform:translateX(-100%); } }
+    @media (prefers-reduced-motion: reduce) { .company-marquee-track { animation:none; transform:none; } .company-marquee-track span { width:100%; overflow:hidden; text-overflow:ellipsis; text-align:center; } }
     .workspace-profile { position: relative; line-height: 1.4; color: #25354b; }
     .workspace-profile summary { display: flex; align-items: center; gap: 12px; border-inline-start: 1px solid #d9e2ee; padding: 6px 10px 6px 16px; cursor: pointer; list-style: none; }
     .profile-role { text-align: right; max-width: 145px; overflow-wrap: anywhere; }
@@ -134,10 +135,10 @@
     .workspace-tab-bar .syndash-modules .nav-link { padding-block: 7px; }
     .syndash-workspace .page-content:has(> .workspace-tab-bar) { padding-top: 0; }
     @media (min-width: 1600px) {
-        .workspace-tab-bar .syndash-modules { justify-content: space-between; overflow: visible; }
-        .workspace-tab-bar .syndash-modules .nav-link { flex: 1 1 0; justify-content: center; padding-inline: 8px; }
-        .workspace-tab-bar .module-shortcuts { justify-content: space-between; overflow: visible; }
-        .workspace-tab-bar .module-shortcuts a { flex: 1 1 0; justify-content: center; padding-inline: 7px; white-space: nowrap; }
+        .workspace-tab-bar .syndash-modules { justify-content: flex-start; overflow-x: auto; overflow-y: hidden; }
+        .workspace-tab-bar .syndash-modules .nav-link { flex: 0 0 auto; justify-content: center; padding-inline: 12px; }
+        .workspace-tab-bar .module-shortcuts { justify-content: flex-start; overflow-x: auto; overflow-y: hidden; }
+        .workspace-tab-bar .module-shortcuts a { flex: 0 0 auto; justify-content: center; padding-inline: 10px; white-space: nowrap; }
     }
     @media (min-width: 1600px) {
         .syndash-workspace .workspace-tab-bar .school-shortcuts { justify-content:flex-start; overflow-x:auto; overflow-y:hidden; }
@@ -318,10 +319,15 @@
     }
     @media (max-width: 1280px) { .syndash-workspace:not(.syndash-sidebar-open) .nav-container { visibility: hidden; } }
     @media (max-width: 680px) {
-        .syndash-workspace .syndash-toolbar { padding-inline: 8px; }
+        .syndash-workspace .syndash-toolbar { grid-template-columns:minmax(0,1fr) auto; grid-template-rows:42px auto; height:auto; min-height:62px; gap:0 4px; padding:4px 8px; }
+        .syndash-workspace .syndash-toolbar > .sidebar-header { grid-column:1; grid-row:1; width:auto; }
+        .syndash-workspace .syndash-toolbar > .right-topbar { grid-column:2; grid-row:1; }
+        .syndash-workspace .syndash-toolbar > .company-header-center { display:block; grid-column:1/-1; grid-row:2; width:100%; padding-inline:4px; text-align:center; }
         .syndash-workspace .syndash-toolbar .logo-icon-2 { flex:none; width:34px; height:34px; margin-inline-start:0; }
         .syndash-workspace .company-logo-name { margin-inline-start:4px; font-size:.75rem; }
-        .company-marquee-track span { padding-inline:6px; font-size:.8rem; }
+        .company-marquee-header { width:100%; min-height:22px; }
+        .company-marquee-viewport { width:100%; }
+        .company-marquee-track span { padding-inline:24px; font-size:.8rem; }
         .company-header-name { font-size:.75rem; }
         .right-topbar > .company-header-name { margin-inline-end:3px; }
         .syndash-workspace .syndash-company, .workspace-profile .profile-role small { display:none; }
@@ -333,6 +339,8 @@
         .workspace-tab-bar { margin-inline: -16px; padding-inline: 16px; }
         .syndash-workspace .syndash-toolbar .logo-text { display: none; }
         .syndash-modules .nav-link { padding-inline: 9px; }
+        .workspace-tab-bar .syndash-modules, .workspace-tab-bar .module-shortcuts { justify-content:flex-start; overflow-x:auto; overflow-y:hidden; }
+        .workspace-tab-bar .syndash-modules .nav-link, .workspace-tab-bar .module-shortcuts a { flex:0 0 auto; }
     }
     .syndash-workspace .page-wrapper { background: #f7f5fc; }
     .syndash-workspace .page-content > :is(.page-heading, h1) { background: #f7f5fc; border-color: #e7def5; }
@@ -406,15 +414,26 @@
     }
     @container workspace (max-width: 640px) {
         .page-content { padding: 12px; }
-        .syndash-toolbar { grid-template-columns: minmax(0, 1fr) auto; height: 62px; gap: 4px; }
+        .workspace-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-inline:0; }
+        .workspace-metrics > [class*="col-"] { width:auto; max-width:100%; flex:none; padding:0; }
+        .workspace-metrics .card { height:100%; }
+        .syndash-toolbar { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 42px auto; height: auto; min-height: 62px; gap: 0 4px; padding-block: 4px; }
         .syndash-toolbar > .sidebar-header { grid-column: 1; grid-row: 1; width: auto; }
-        .syndash-toolbar > .company-header-center { display: none; }
+        .syndash-toolbar > .company-header-center { display: block; grid-column: 1 / -1; grid-row: 2; width: 100%; padding-inline: 4px; text-align: center; }
         .syndash-toolbar > .right-topbar { grid-column: 2; grid-row: 1; }
         .syndash-toolbar .sidebar-header .logo-icon-2 { width: 34px; height: 34px; margin-inline-start: 0; }
-        .workspace-tab-bar { top: 62px; margin-inline: -12px; padding-inline: 12px; }
-        .workspace-tab-bar .animated-tab-nav { overflow-x: auto; flex-wrap: nowrap; }
-        .workspace-tab-bar .syndash-modules .nav-link { padding: 7px 10px; }
-        .workspace-tab-bar .module-shortcuts a { padding: 6px 9px; }
+        .company-marquee-header { width: 100%; min-height: 22px; }
+        .company-marquee-viewport { width: 100%; }
+        .company-marquee-track span { padding-inline: 32px; font-size: .82rem; }
+        .workspace-profile { min-width: 0; }
+        .workspace-profile summary { gap: 5px; padding: 4px 6px; }
+        .workspace-profile .profile-role { min-width: 0; max-width: 88px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .workspace-profile .profile-role small { display: none !important; }
+        .profile-avatar { flex-basis: 30px; height: 30px; }
+        .workspace-tab-bar { top: 88px; margin-inline: -12px; padding-inline: 12px; }
+        .workspace-tab-bar .animated-tab-nav { min-height: 44px; overflow-x: auto; overflow-y: hidden; flex-wrap: nowrap; justify-content: flex-start; gap: 4px; }
+        .workspace-tab-bar .syndash-modules .nav-link { flex: 0 0 auto; min-height: 34px; padding: 5px 10px; font-size: .9rem; }
+        .workspace-tab-bar .module-shortcuts a { flex: 0 0 auto; min-height: 32px; padding: 5px 9px; font-size: .82rem; }
         .page-heading { align-items: flex-start; flex-direction: column; }
         .page-heading > :last-child { max-width: 100%; }
         .home-quick-grid, .home-module-chart-rows { grid-template-columns: 1fr; }
